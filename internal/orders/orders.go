@@ -10,13 +10,14 @@ import (
 	"sync"
 	"time"
 
+	"mai/compsystems/internal/catalog"
+	"mai/compsystems/internal/httpx"
+	"mai/compsystems/internal/model"
+
 	amqp "github.com/rabbitmq/amqp091-go"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
-	"mai/compsystems/internal/catalog"
-	"mai/compsystems/internal/httpx"
-	"mai/compsystems/internal/model"
 )
 
 const Queue = "order.created"
@@ -27,7 +28,7 @@ type Service struct {
 	mu                sync.Mutex
 }
 
-func Routes(ctx context.Context, db *mongo.Database) (http.Handler, error) {
+func Routes(ctx context.Context, db *mongo.Database) (http.Handler, error) { // настройка хендлеров, получения адресов бд и rabbit
 	s := &Service{collection: db.Collection("orders"), inventory: httpx.Env("INVENTORY_URL", "http://localhost:8084"), broker: httpx.Env("AMQP_URL", "amqp://guest:guest@localhost:5672/")}
 	mux := http.NewServeMux()
 	httpx.Health(mux, func(c context.Context) error { return db.Client().Ping(c, nil) })
@@ -125,7 +126,7 @@ func Routes(ctx context.Context, db *mongo.Database) (http.Handler, error) {
 	go s.run(ctx)
 	return httpx.Wrap(mux), nil
 }
-func failure(w http.ResponseWriter, err error) {
+func failure(w http.ResponseWriter, err error) { // препобразование ошибок от монго дб в http статус коды
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		httpx.Error(w, 404, "order not found or not editable")
 	} else if mongo.IsDuplicateKeyError(err) {
@@ -134,8 +135,8 @@ func failure(w http.ResponseWriter, err error) {
 		httpx.Internal(w, err)
 	}
 }
-func (s *Service) process(ctx context.Context, o *model.Order) error {
-	if o.Status == "cancelling" {
+func (s *Service) process(ctx context.Context, o *model.Order) error { // основная бизнес логика ()
+	if o.Status == "cancelling" { //отмена заказа
 		if err := httpx.Call(ctx, "DELETE", s.inventory+"/reservations/"+o.Code, nil, nil); err != nil {
 			return err
 		}
@@ -145,10 +146,10 @@ func (s *Service) process(ctx context.Context, o *model.Order) error {
 		}
 		return err
 	}
-	if o.Status != "pending" {
+	if o.Status != "pending" { // уже обработан
 		return nil
 	}
-	var items []model.Item
+	var items []model.Item // если удалось зарезервировать - успех
 	err := httpx.Call(ctx, "POST", s.inventory+"/reservations", map[string]any{"order_code": o.Code, "items": o.Items}, &items)
 	status := "confirmed"
 	if err != nil {
@@ -210,7 +211,7 @@ func (s *Service) tick(parent context.Context) {
 		}
 	}
 }
-func (s *Service) publish(ctx context.Context, o model.Order) error {
+func (s *Service) publish(ctx context.Context, o model.Order) error { // подключение к rabbit, отправка сообщения в брокер
 	conn, err := amqp.DialConfig(s.broker, amqp.Config{Dial: amqp.DefaultDial(5 * time.Second)})
 	if err != nil {
 		return err

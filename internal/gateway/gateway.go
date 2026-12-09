@@ -3,13 +3,14 @@ package gateway
 import (
 	"context"
 	"fmt"
-	"github.com/graphql-go/graphql"
 	"mai/compsystems/internal/httpx"
 	"net/http"
 	"net/url"
+
+	"github.com/graphql-go/graphql"
 )
 
-func Routes() (http.Handler, error) {
+func Routes() (http.Handler, error) { // описание типов данных, настройка адресов, эндпоинтов и делегирование запросов обработчикам
 	productURL := httpx.Env("PRODUCT_URL", "http://localhost:8083")
 	orderURL := httpx.Env("ORDER_URL", "http://localhost:8085")
 	scalar := func(t graphql.Output) *graphql.Field { return &graphql.Field{Type: t} }

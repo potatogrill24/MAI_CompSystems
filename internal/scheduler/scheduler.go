@@ -1,5 +1,3 @@
-// Package scheduler implements randomized priority search with a serial schedule
-// generation scheme for non-preemptive, resource-constrained project scheduling.
 package scheduler
 
 import (
@@ -40,7 +38,7 @@ type Request struct {
 	Seed       uint64       `json:"seed,omitempty"`
 }
 
-func Validate(works []model.Work) error {
+func Validate(works []model.Work) error { // валидация
 	if len(works) > MaxWorks {
 		return fmt.Errorf("at most %d works allowed", MaxWorks)
 	}
@@ -100,10 +98,7 @@ func Validate(works []model.Work) error {
 	return nil
 }
 
-// candidate randomly chooses a ready work, then inserts it at the earliest
-// feasible time. Starts/finishes are event boundaries, so long durations do not
-// allocate a time-indexed resource array.
-func candidate(works []model.Work, preds [][]int, rng *rand.Rand) Result {
+func candidate(works []model.Work, preds [][]int, rng *rand.Rand) Result { // построение одного случайного допустимого расписания
 	n := len(works)
 	done := make([]bool, n)
 	finish := make([]int, n)
@@ -179,7 +174,7 @@ func candidate(works []model.Work, preds [][]int, rng *rand.Rand) Result {
 	return Result{Duration: duration, Sequence: sequence, Schedule: slots}
 }
 
-func Calculate(ctx context.Context, req Request) (Result, error) {
+func Calculate(ctx context.Context, req Request) (Result, error) { //задание параметров расчета, запуск горутин, выбор лучшего расписания
 	if err := Validate(req.Works); err != nil {
 		return Result{}, err
 	}

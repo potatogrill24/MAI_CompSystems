@@ -11,11 +11,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 	"mai/compsystems/internal/httpx"
 	"mai/compsystems/internal/model"
 	"mai/compsystems/internal/scheduler"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func Routes(ctx context.Context, db *pgxpool.Pool) (http.Handler, error) {
@@ -329,8 +330,7 @@ func mutate(w http.ResponseWriter, r *http.Request, db *pgxpool.Pool, fn func(*m
 	httpx.JSON(w, status, out)
 }
 
-// Calculator admits one search at a time; work inside it uses a bounded worker pool.
-func Calculator() http.Handler {
+func Calculator() http.Handler { //создание сервиса с одним эндпоинтом POST /calculate
 	mux := http.NewServeMux()
 	httpx.Health(mux, nil)
 	var gate sync.Mutex

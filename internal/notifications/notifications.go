@@ -4,19 +4,20 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	amqp "github.com/rabbitmq/amqp091-go"
-	"go.mongodb.org/mongo-driver/v2/bson"
-	"go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
 	"log/slog"
 	"mai/compsystems/internal/httpx"
 	"mai/compsystems/internal/model"
 	"mai/compsystems/internal/orders"
 	"net/http"
 	"time"
+
+	amqp "github.com/rabbitmq/amqp091-go"
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-func Routes(ctx context.Context, db *mongo.Database) (http.Handler, error) {
+func Routes(ctx context.Context, db *mongo.Database) (http.Handler, error) { //настройка эндпоинтов, запуск горутины на чтение сообзений из rabbit
 	col := db.Collection("notifications")
 	mux := http.NewServeMux()
 	httpx.Health(mux, func(c context.Context) error { return db.Client().Ping(c, nil) })
@@ -99,7 +100,7 @@ func Routes(ctx context.Context, db *mongo.Database) (http.Handler, error) {
 		}
 		w.WriteHeader(204)
 	})
-	go func() {
+	go func() { //горутинка на чтение
 		for ctx.Err() == nil {
 			if err := consume(ctx, col); err != nil {
 				slog.Warn("notification consumer reconnecting", "error", err)
@@ -113,7 +114,7 @@ func Routes(ctx context.Context, db *mongo.Database) (http.Handler, error) {
 	}()
 	return httpx.Wrap(mux), nil
 }
-func failure(w http.ResponseWriter, err error) {
+func failure(w http.ResponseWriter, err error) { // преобразование ошибок mongo db в http статус коды
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		httpx.Error(w, 404, "notification not found")
 	} else if mongo.IsDuplicateKeyError(err) {
@@ -122,7 +123,7 @@ func failure(w http.ResponseWriter, err error) {
 		httpx.Internal(w, err)
 	}
 }
-func consume(ctx context.Context, col *mongo.Collection) error {
+func consume(ctx context.Context, col *mongo.Collection) error { //подключение к rabbit, подписка на чтение
 	conn, err := amqp.DialConfig(httpx.Env("AMQP_URL", "amqp://guest:guest@localhost:5672/"), amqp.Config{Dial: amqp.DefaultDial(5 * time.Second)})
 	if err != nil {
 		return err

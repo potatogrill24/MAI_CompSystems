@@ -6,11 +6,12 @@ import (
 	"net/http"
 	"sort"
 
+	"mai/compsystems/internal/httpx"
+	"mai/compsystems/internal/model"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"mai/compsystems/internal/httpx"
-	"mai/compsystems/internal/model"
 )
 
 func dbError(w http.ResponseWriter, err error) {
@@ -23,7 +24,7 @@ func dbError(w http.ResponseWriter, err error) {
 		httpx.Internal(w, err)
 	}
 }
-func Products(ctx context.Context, db *pgxpool.Pool) (http.Handler, error) {
+func Products(ctx context.Context, db *pgxpool.Pool) (http.Handler, error) { //настройка эндпоинтов, создание таблицы товаров
 	_, err := db.Exec(ctx, `CREATE TABLE IF NOT EXISTS products(code VARCHAR(64) PRIMARY KEY,name VARCHAR(255) NOT NULL,weight NUMERIC NOT NULL CHECK(weight>0),description TEXT NOT NULL)`)
 	if err != nil {
 		return nil, err
@@ -103,6 +104,7 @@ func Products(ctx context.Context, db *pgxpool.Pool) (http.Handler, error) {
 	}
 	mux.HandleFunc("POST /products", save(true))
 	mux.HandleFunc("PUT /products/{code}", save(false))
+
 	mux.HandleFunc("DELETE /products/{code}", func(w http.ResponseWriter, r *http.Request) {
 		tag, err := db.Exec(r.Context(), "DELETE FROM products WHERE code=$1", r.PathValue("code"))
 		if err != nil {
@@ -118,7 +120,7 @@ func Products(ctx context.Context, db *pgxpool.Pool) (http.Handler, error) {
 	return httpx.Wrap(mux), nil
 }
 
-func Inventory(ctx context.Context, db *pgxpool.Pool) (http.Handler, error) {
+func Inventory(ctx context.Context, db *pgxpool.Pool) (http.Handler, error) { //настройка эндпоинтов, создание таблицы склада
 	_, err := db.Exec(ctx, `CREATE TABLE IF NOT EXISTS stock(code VARCHAR(64) PRIMARY KEY,name VARCHAR(255) NOT NULL,quantity BIGINT NOT NULL CHECK(quantity>=0),cost NUMERIC(14,2) NOT NULL CHECK(cost>=0));CREATE TABLE IF NOT EXISTS reservations(order_code VARCHAR(64) PRIMARY KEY,items JSONB NOT NULL,released BOOLEAN NOT NULL DEFAULT FALSE)`)
 	if err != nil {
 		return nil, err
@@ -197,6 +199,7 @@ func Inventory(ctx context.Context, db *pgxpool.Pool) (http.Handler, error) {
 	}
 	mux.HandleFunc("POST /inventory", save(true))
 	mux.HandleFunc("PUT /inventory/{code}", save(false))
+
 	mux.HandleFunc("DELETE /inventory/{code}", func(w http.ResponseWriter, r *http.Request) {
 		tx, err := db.Begin(r.Context())
 		if err != nil {
@@ -268,7 +271,7 @@ func Inventory(ctx context.Context, db *pgxpool.Pool) (http.Handler, error) {
 	})
 	return httpx.Wrap(mux), nil
 }
-func ValidItems(items []model.Item) bool {
+func ValidItems(items []model.Item) bool { //проверка валидности позиций заказа
 	if len(items) == 0 || len(items) > 100 {
 		return false
 	}

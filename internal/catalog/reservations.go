@@ -5,15 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"mai/compsystems/internal/model"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"mai/compsystems/internal/model"
 )
 
 type conflictError struct{ message string }
 
 func (e *conflictError) Error() string { return e.message }
-func reserve(ctx context.Context, db *pgxpool.Pool, code string, items []model.Item) ([]model.Item, error) {
+func reserve(ctx context.Context, db *pgxpool.Pool, code string, items []model.Item) ([]model.Item, error) { // резервирование позиций для заказа
 	tx, err := db.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -69,7 +70,7 @@ func reserve(ctx context.Context, db *pgxpool.Pool, code string, items []model.I
 	}
 	return items, tx.Commit(ctx)
 }
-func release(ctx context.Context, db *pgxpool.Pool, code string) error {
+func release(ctx context.Context, db *pgxpool.Pool, code string) error { // отмена резерва позиций для заказа
 	tx, err := db.Begin(ctx)
 	if err != nil {
 		return err

@@ -15,6 +15,7 @@ type Project struct {
 	StartDate string `json:"start_date"`
 	Works     []Work `json:"works"`
 }
+
 type Product struct {
 	Code        string  `json:"code" bson:"code"`
 	Name        string  `json:"name" bson:"name"`
